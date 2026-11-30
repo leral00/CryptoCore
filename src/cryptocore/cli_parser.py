@@ -4,7 +4,9 @@ import sys
 
 from .dgst_cli import run_dgst
 from .csprng import CSPRNGError, generate_key, generate_random_bytes
-from .file_io import read_binary_file, write_binary_file
+from .aead import AuthenticationError, EncryptThenMAC
+from .file_io import read_binary_file, write_binary_file, write_binary_file_atomic
+from .modes.gcm import GCM, NONCE_SIZE as GCM_NONCE_SIZE
 from .modes.ecb import decrypt_ecb, encrypt_ecb
 from .modes.cbc import decrypt_cbc, encrypt_cbc
 from .modes.cfb import decrypt_cfb, encrypt_cfb
@@ -32,8 +34,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--mode",
         required=True,
-        choices=["ecb", "cbc", "cfb", "ofb", "ctr"],
-        help="Режим работы AES."
+        choices=["ecb", "cbc", "cfb", "ofb", "ctr", "gcm", "etm"],
+        help=(
+            "Режим работы AES. gcm — AES-GCM (AEAD), etm — Encrypt-then-MAC "
+            "(AES-CTR + HMAC-SHA256)."
+        )
     )
 
     operation = parser.add_mutually_exclusive_group(required=True)
@@ -61,7 +66,21 @@ def build_parser() -> argparse.ArgumentParser:
 
     parser.add_argument(
         "--iv",
-        help="IV в HEX-формате. Используется при расшифровке."
+        "--nonce",
+        dest="iv",
+        help=(
+            "IV (или nonce для gcm) в HEX-формате. Используется при расшифровке; "
+            "при шифровании разрешён только для gcm (фиксированный nonce для "
+            "тестов, 24 hex-символа)."
+        )
+    )
+
+    parser.add_argument(
+        "--aad",
+        help=(
+            "Ассоциированные данные (AAD) в HEX-формате для режимов gcm и etm. "
+            "Необязательны: без параметра AAD пустые."
+        )
     )
 
     parser.add_argument(
@@ -126,6 +145,66 @@ def parse_iv(iv_text: str) -> bytes:
         raise ValueError("IV должен иметь размер 16 байт.")
 
     return iv
+
+
+def parse_aad(aad_text: str | None) -> bytes:
+    if aad_text is None or aad_text == "":
+        return b""
+
+    if len(aad_text) % 2 != 0 or any(
+        c not in "0123456789abcdefABCDEF" for c in aad_text
+    ):
+        raise ValueError(
+            "AAD должен быть строкой HEX чётной длины (например, aabbccddeeff)."
+        )
+
+    return bytes.fromhex(aad_text)
+
+
+def parse_nonce(nonce_text: str) -> bytes:
+    if len(nonce_text) != GCM_NONCE_SIZE * 2:
+        raise ValueError(
+            "Nonce для GCM должен содержать ровно 24 шестнадцатеричных символа (12 байт)."
+        )
+
+    try:
+        return bytes.fromhex(nonce_text)
+    except ValueError:
+        raise ValueError("Nonce должен быть указан в HEX-формате.")
+
+
+def run_aead(args, input_data: bytes, key: bytes, output_path: str, aad: bytes) -> int:
+    if args.encrypt:
+        if args.mode == "gcm":
+            nonce = parse_nonce(args.iv) if args.iv else None
+
+            if nonce is not None:
+                print(
+                    "Предупреждение: nonce задан вручную. Повторное использование "
+                    "пары (ключ, nonce) полностью ломает безопасность GCM.",
+                    file=sys.stderr
+                )
+
+            result = GCM(key, nonce).encrypt(input_data, aad)
+        else:
+            result = EncryptThenMAC(key).encrypt(input_data, aad)
+
+        write_binary_file_atomic(output_path, result)
+        print("[SUCCESS] Encryption completed successfully")
+        return 0
+
+    if args.mode == "gcm":
+        if args.iv:
+            nonce = parse_nonce(args.iv)
+            result = GCM(key, nonce).decrypt(nonce + input_data, aad)
+        else:
+            result = GCM(key).decrypt(input_data, aad)
+    else:
+        result = EncryptThenMAC(key).decrypt(input_data, aad)
+
+    write_binary_file_atomic(output_path, result)
+    print("[SUCCESS] Decryption completed successfully")
+    return 0
 
 
 def get_output_path(
@@ -199,11 +278,21 @@ def main() -> int:
                 "Для расшифрования параметр --key обязателен."
             )
 
-        if args.encrypt and args.iv:
+        if args.encrypt and args.iv and args.mode != "gcm":
             raise ValueError(
                 "--iv нельзя указывать при шифровании. "
                 "IV генерируется автоматически."
             )
+
+        if args.mode == "etm" and args.iv:
+            raise ValueError(
+                "Для режима etm IV хранится в файле; --iv/--nonce не поддерживается."
+            )
+
+        if args.aad is not None and args.mode not in ("gcm", "etm"):
+            raise ValueError("--aad поддерживается только в режимах gcm и etm.")
+
+        aad = parse_aad(args.aad)
 
         input_data = read_binary_file(args.input_file)
 
@@ -233,6 +322,9 @@ def main() -> int:
             key = generate_key()
 
             print(f"[INFO] Generated random key: {key.hex()}", flush=True)
+
+        if args.mode in ("gcm", "etm"):
+            return run_aead(args, input_data, key, output_path, aad)
 
         if args.mode == "ecb":
             if args.encrypt:
@@ -282,6 +374,10 @@ def main() -> int:
 
         print(f"Готово: {output_path}")
         return 0
+
+    except AuthenticationError as error:
+        print(f"[ERROR] Authentication failed: {error}", file=sys.stderr)
+        return 1
 
     except (ValueError, OSError, CSPRNGError) as error:
         print(f"Ошибка: {error}", file=sys.stderr)

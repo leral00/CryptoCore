@@ -25,3 +25,30 @@ def write_binary_file(path: str, data: bytes) -> None:
         raise OSError(f"Нет доступа для записи в файл: {path}")
     except OSError as error:
         raise OSError(f"Не удалось записать файл '{path}': {error}")
+
+
+def write_binary_file_atomic(path: str, data: bytes) -> None:
+
+    import os
+    import tempfile
+
+    file_path = Path(path)
+    temp_name = None
+
+    try:
+        descriptor, temp_name = tempfile.mkstemp(
+            dir=str(file_path.parent), prefix=f".{file_path.name}.", suffix=".tmp"
+        )
+
+        with os.fdopen(descriptor, "wb") as file:
+            file.write(data)
+
+        os.replace(temp_name, file_path)
+        temp_name = None
+    except PermissionError:
+        raise OSError(f"Нет доступа для записи в файл: {path}")
+    except OSError as error:
+        raise OSError(f"Не удалось записать файл '{path}': {error}")
+    finally:
+        if temp_name is not None and os.path.exists(temp_name):
+            os.remove(temp_name)
