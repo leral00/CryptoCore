@@ -5,7 +5,7 @@
 ```bash
 pytest -q tests/test_csprng.py   # уникальность 1000 ключей, доля единичных битов, ошибки
 pytest -q tests/test_cli.py      # генерация ключа, шифрование -> расшифрование
-pytest -q                        # все тесты, включая совместимость с OpenSSL 
+pytest -q                        # все тесты, включая совместимость с OpenSSL (Sprint 2)
 ```
 
 ## 2. NIST Statistical Test Suite (STS)
@@ -305,14 +305,17 @@ pytest -q
 Результат запуска (`pytest -q`, все тесты проекта):
 
 ```text
-.....................................ss........................................s.............                                                                                [100%]
-90 passed, 3 skipped in 40.11s
+.......................................................s.......................................ss.......................................................................... [ 27%]
+..............ssssss....................................................................................................................................................... [ 54%] 
+...........................................................s............................................................................................................... [ 81%] 
+......................................................................................................s.............                                                        [100%] 
+618 passed, 11 skipped in 336.62s (0:05:36)
 ```
 
 Три теста пропущены (символы `s` в выводе):
 
 - `test_interoperability_with_sha256sum` и `test_interoperability_with_sha3sum` в `tests/test_dgst_cli.py`: в Windows нет утилит `sha256sum` и `sha3sum`. Эта сверка выполнена отдельно в WSL (раздел 4.2);
-- `test_hash_stream_processes_file_larger_than_1gb` в `tests/test_sha256.py`: большой тест запускается только при `CRYPTOCORE_RUN_LARGE_HASH_TEST=1` и занимает около 70 минут. Файл больше 1 ГБ проверяется скриптом `scripts/large_file_test.py` (раздел 4.3).
+- `test_hash_stream_processes_file_larger_than_1gb` в `tests/test_sha256.py`: большой тест запускается только при `CRYPTOCORE_RUN_LARGE_HASH_TEST=1` и занимает около 79 минут. Файл больше 1 ГБ проверяется скриптом `scripts/large_file_test.py` (раздел 4.3).
 
 ### 4.2. Сверка результатов хеширования (TEST-3)
 
@@ -579,10 +582,131 @@ stat -c %s test_output.bin
 ```bash
 head -c 16 /dev/zero > zero16.bin
 cryptocore --algorithm aes --mode gcm --encrypt --key 00000000000000000000000000000000 --nonce 000000000000000000000000 --input zero16.bin --output zero16.gcm
-xxd -p zero16.gcm   # 000000000000000000000000 0388dace60b6a392f328c2b971b2fe78 ab6e47d42cec13bdf53a67b21257bddf
+xxd -p zero16.gcm | tr -d '\n'; echo
+# 000000000000000000000000 0388dace60b6a392f328c2b971b2fe78 ab6e47d42cec13bdf53a67b21257bddf
+# (nonce, шифртекст и тег идут подряд, без пробелов; пробелы добавлены для наглядности)
 ```
 
 ### 6.3. Производительность
 
-Реализация на чистом Python (GHASH и CTR-блоки без внешних библиотек, кроме блочной операции AES) обрабатывает порядка 8–9 МБ/с на 2 МиБ данных (замер в среде разработки; на другой машине будет иное значение). Время растёт линейно с размером данных.
+Реализация на чистом Python (GHASH и CTR-блоки без внешних библиотек, кроме блочной операции AES) обрабатывает порядка 8–9 МБ/с на 2 МиБ данных (повторный замер: 8,2 МиБ/с на шифровании и 8,9 МиБ/с на расшифровании; на другой машине значение будет иным). Время растёт линейно с размером данных.
 
+---
+
+## 7. Вывод ключей: PBKDF2 и иерархия ключей 
+
+### 7.1. Автоматические тесты
+
+```powershell
+pytest -q tests/test_pbkdf2.py tests/test_hkdf.py tests/test_derive_cli.py
+```
+
+| Требование | Что проверяется | Где |
+|---|---|---|
+| TEST-1 | входы векторов RFC 6070 (`password`/`salt`, 1, 2 и 4096 итераций, длинные пароль и соль, нулевые байты) для HMAC-SHA256; независимые векторы RFC 7914 (`passwd`/`salt`, 1 итерация, 64 байта; `Password`/`NaCl`, 80 000 итераций — по запросу, см. 7.2); вектор через CLI | `test_pbkdf2.py::test_rfc_6070_inputs_with_hmac_sha256`, `test_rfc_7914_vectors`, `test_derive_cli.py` |
+| TEST-2 | одни и те же параметры дают один и тот же результат (библиотека и CLI) | `test_same_parameters_give_same_result`, `test_same_parameters_same_output` |
+| TEST-3 | длины ключа 1…100 байт: ровно запрошенная длина и совпадение с `hashlib`; короткий ключ — префикс длинного | `test_every_length_from_1_to_100`, `test_shorter_key_is_prefix_of_longer_key` |
+| TEST-4 | совпадение с `openssl kdf` (4 набора параметров, через библиотеку и через CLI); пропускается, если OpenSSL нет или он старше 3.0 | `test_matches_openssl_kdf`, `test_cli_output_matches_openssl_kdf` |
+| TEST-5 | `derive_key` детерминирован; значение совпадает с `HMAC(master, context ∥ INT_32_BE(i))` стандартной библиотеки | `test_hkdf.py::test_deterministic_output`, `test_formula_is_hmac_of_context_and_counter` |
+| TEST-6 | разные контексты дают разные ключи; доля совпавших битов у ключей соседних контекстов около 50% | `test_context_separation`, `test_different_contexts_look_independent` |
+| TEST-7 | 1000 вызовов генератора соли — все различны, длина 16 байт, доля единичных битов около 50%; соль в нескольких запусках CLI различна | `test_derive_cli.py::test_1000_generated_salts_are_unique`, `test_random_salt_is_16_bytes_and_differs_between_runs` |
+| TEST-8 | время при 10 000 / 100 000 / 1 000 000 итераций | `scripts/benchmark_pbkdf2.py` (см. 7.4) |
+
+Дополнительно проверяется:
+
+- **KDF-3:** пароли длиной 0, 1, 16, 63, 64, 65, 100, 1000 байт × соли длиной 0, 1, 8, 16, 55, 56, 64, 200 байт (границы блока SHA-256 и дополнения) совпадают с `hashlib`; случайные параметры;
+- **две реализации:** быстрое ядро цикла и прямолинейная реализация по формулам RFC на классе `HMAC` дают одинаковый результат; первый блок `U_1` совпадает с `HMAC(P, S ∥ INT_32_BE(1))`; ядро, стартуя с `HMAC.midstates`, считает HMAC верно;
+- **аргументы и типы:** `iterations` и `length` — целые ≥ 1, `bool` не принимается; строки и `bytes`/`bytearray`/`memoryview`;
+- **CLI:** формат `KEY_HEX SALT_HEX`, значения по умолчанию (100 000 итераций, 32 байта), `--output` пишет сырые байты без соли и не печатает ключ, права файла `0600`, пароль из переменной окружения / файла / stdin (один завершающий перевод строки отбрасывается), взаимоисключение источников пароля, текстовая соль, пустая соль, предупреждения (короткая соль, мало итераций), коды возврата;
+- **IO-4:** буфер пароля обнуляется после вывода ключа и при ошибке;
+- **STR-1:** `dgst` и шифрование по-прежнему работают через общий `cli_parser`.
+
+### 7.2. Про векторы RFC 6070 и HMAC-SHA256
+
+В задании требуется PBKDF2 на **HMAC-SHA256** и приведены «ожидаемые» значения `0c60c80f961f0e71f3a9b524af6012062fe037a6` (1 итерация) и `ea6c014dc72d6f8ccd1ed92ace1d41f0d8de8957` (2 итерации). Это векторы RFC 6070, а RFC 6070 описывает PBKDF2 с **HMAC-SHA1**: при HMAC-SHA256 те же входы дают другие значения. Поэтому тесты используют входы RFC 6070 с эталоном для SHA-256, а корректность подтверждается тремя независимыми источниками:
+
+| Вход | Результат HMAC-SHA256 |
+|---|---|
+| `password` / `salt`, 1 итерация, 20 байт | `120fb6cffcf8b32c43e7225256c4f837a86548c9` |
+| `password` / `salt`, 2 итерации, 20 байт | `ae4d0c95af6b46d32d0adff928f06dd02a303f8e` |
+| `password` / `salt`, 4096 итераций, 20 байт | `c5e478d59288c841aa530db6845c4c8d962893a0` |
+| `passwordPASSWORDpassword` / `saltSALT…salt`, 4096, 25 байт | `348c89dbcbd32b2f32d814b8116e84cf2b17347ebc1800181c` |
+
+1. `hashlib.pbkdf2_hmac('sha256', …)` и OpenSSL (`openssl kdf`) выдают те же значения;
+2. векторы RFC 7914, раздел 11 (`passwd`/`salt`, `Password`/`NaCl`) — стандартные значения PBKDF2-HMAC-SHA-256;
+3. реализация сверяется с `hashlib` на сотнях случайных параметров.
+
+Вектор RFC 6070 с 16 777 216 итераций не запускается: на чистом Python это около 30 минут. Тест RFC 7914 с 80 000 итераций (около 17 с) включается переменной окружения:
+
+```powershell
+$env:CRYPTOCORE_RUN_SLOW_KDF_TESTS="1"
+pytest -q tests/test_pbkdf2.py
+```
+
+### 7.3. Ручная проверка (Linux / macOS / WSL)
+
+Входы RFC 6070 (результат для HMAC-SHA256, см. 7.2):
+
+```bash
+cryptocore derive --password "password" --salt 73616c74 --iterations 1 --length 20
+# 120fb6cffcf8b32c43e7225256c4f837a86548c9 73616c74
+cryptocore derive --password "password" --salt 73616c74 --iterations 2 --length 20
+# ae4d0c95af6b46d32d0adff928f06dd02a303f8e 73616c74
+```
+
+Сверка с OpenSSL (TEST-4). В OpenSSL 3.x нужны `digest:SHA256` (иначе берётся SHA-1) и `hexsalt` (параметр `salt` принимает соль как текст); вывод OpenSSL — заглавные hex-пары через двоеточие и пустая строка:
+
+```bash
+cryptocore derive --password test --salt 1234567890abcdef --iterations 1000 --length 32 | cut -d' ' -f1 > my_output.txt
+openssl kdf -keylen 32 -kdfopt digest:SHA256 -kdfopt pass:test -kdfopt hexsalt:1234567890abcdef -kdfopt iter:1000 PBKDF2 | tr -d ':' | tr 'A-F' 'a-f' | sed '/^$/d' > openssl_output.txt
+diff my_output.txt openssl_output.txt && echo "OK: совпадает с OpenSSL"
+```
+
+Иерархия ключей (TEST-5, TEST-6):
+
+```bash
+python -c "
+from cryptocore.kdf import derive_key
+master = b'0' * 32
+key1 = derive_key(master, 'encryption', 32)
+key2 = derive_key(master, 'authentication', 32)
+print(f'Key1: {key1.hex()}')
+print(f'Key2: {key2.hex()}')
+print(f'Different: {key1 != key2}')
+"
+# Key1: bd40f17beb04b988460ad2588d2b4072b75406352d1c43cf03e98cf9f48ddab5
+# Key2: 170cf635bf7ca5297e60ee803662dd1f51aaf50a3fd7b868cbd000c9c44445e7
+# Different: True
+```
+
+Случайная соль (TEST-7), 100 запусков CLI, повторов быть не должно:
+
+```bash
+for i in $(seq 1 100); do cryptocore derive --password x --iterations 1 2>/dev/null | cut -d' ' -f2; done | sort | uniq -d | wc -l
+# 0
+```
+
+Ключ в файл (IO-3): сырые 32 байта, соли в файле нет:
+
+```bash
+cryptocore derive --password app_key --salt fixedappsalt --iterations 10000 --length 32 --output app.key
+# Предупреждение (stderr): соль не является HEX ...
+# [INFO] Key saved to app.key (32 bytes), salt: 666978656461707073616c74
+stat -c %s app.key        # 32
+```
+
+### 7.4. Производительность (TEST-8)
+
+```bash
+python scripts/benchmark_pbkdf2.py
+```
+
+Результат запуска (Linux, Intel Xeon 2.3 ГГц, Python 3.12.3, один поток; пароль 18 байт, соль 16 байт, ключ 32 байта):
+
+| Итераций | CryptoCore, с | мкс на итерацию | hashlib, с | Медленнее в | Совпадение с hashlib |
+|---|---|---|---|---|---|
+| 10 000 | 1,02 | 102 | 0,0021 | 495x | да |
+| 100 000 | 10,63 | 106 | 0,0200 | 533x | да |
+| 1 000 000 | 103,92 | 104 | 0,1917 | 542x | да |
+
+Вывод: время растёт линейно с числом итераций (около 100 мкс на итерацию); 1 000 000 итераций выполняются меньше чем за две минуты, результат во всех случаях совпал с `hashlib`. Реализация на чистом Python примерно в 500 раз медленнее `hashlib` (код на C). Для сравнения: прямолинейный цикл на классе `HMAC` (три сжатия SHA-256 на итерацию, измерено отдельно) занимает около 257 мкс на итерацию, то есть более 4 минут на 1 000 000 итераций; предвычисление состояний после блоков ключа и раскрытое ядро ускоряют вычисление примерно в 2,5 раза. Абсолютные значения зависят от компьютера.

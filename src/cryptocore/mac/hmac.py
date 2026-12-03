@@ -59,6 +59,19 @@ class HMAC:
     def _xor_bytes(a: bytes, b: bytes) -> bytes:
         return bytes(x ^ y for x, y in zip(a, b))
 
+    def midstates(self):
+        if self.hash_name != "sha256":
+            raise ValueError("midstates() поддерживается только для sha256.")
+
+        ipad = self._xor_bytes(self.key, bytes([IPAD_BYTE]) * self.block_size)
+
+        inner = self.hash_class()
+        inner.update(ipad)
+        outer = self.hash_class()
+        outer.update(self._opad)
+
+        return tuple(inner.h), tuple(outer.h)
+
     def update(self, data: bytes) -> None:
         self._inner.update(data)
 
@@ -74,6 +87,8 @@ class HMAC:
         return clone
 
     def digest(self) -> bytes:
+        # digest() хешера работает на копии состояния, поэтому после него
+        # можно продолжать update().
         inner_hash = self._inner.digest()
 
         outer = self.hash_class()

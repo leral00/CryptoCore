@@ -2,6 +2,7 @@ from __future__ import annotations
 import argparse
 import sys
 
+from .derive_cli import run_derive
 from .dgst_cli import run_dgst
 from .csprng import CSPRNGError, generate_key, generate_random_bytes
 from .aead import AuthenticationError, EncryptThenMAC
@@ -20,7 +21,9 @@ def build_parser() -> argparse.ArgumentParser:
         description="AES-128 encryption/decryption tool.",
         epilog=(
             "Вычисление хеша файла: cryptocore dgst --algorithm "
-            "{sha256,sha3-256} --input FILE (подробнее: cryptocore dgst --help)."
+            "{sha256,sha3-256} --input FILE (подробнее: cryptocore dgst --help). "
+            "Вывод ключа из пароля: cryptocore derive --password PASSWORD "
+            "(подробнее: cryptocore derive --help)."
         )
     )
 
@@ -268,6 +271,9 @@ def decrypt_data(
 def main() -> int:
     if len(sys.argv) > 1 and sys.argv[1] == "dgst":
         return run_dgst(sys.argv[2:])
+
+    if len(sys.argv) > 1 and sys.argv[1] == "derive":
+        return run_derive(sys.argv[2:])
 
     parser = build_parser()
     args = parser.parse_args()
