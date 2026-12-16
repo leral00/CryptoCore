@@ -1,3 +1,9 @@
+"""Хеш-функции (cryptocore.hash): SHA-256 (FIPS 180-4) и SHA3-256 (FIPS 202).
+
+Реализации написаны с нуля и предназначены для обучения; для
+производственных задач используйте ``hashlib``.
+"""
+
 from .sha256 import SHA256
 from .sha3_256 import SHA3_256
 
@@ -10,6 +16,17 @@ ALGORITHMS = {
 
 
 def new_hasher(algorithm: str):
+    """Создаёт объект хеш-функции по имени.
+
+    Args:
+        algorithm: ``sha256`` или ``sha3-256``.
+
+    Returns:
+        Новый хешер с методами ``update``, ``digest``, ``hexdigest``.
+
+    Raises:
+        ValueError: неизвестный алгоритм.
+    """
     try:
         return ALGORITHMS[algorithm]()
     except KeyError:
@@ -20,6 +37,16 @@ def new_hasher(algorithm: str):
 
 
 def hash_stream(hasher, stream, chunk_size: int = CHUNK_SIZE) -> str:
+    """Хеширует поток блоками.
+
+    Args:
+        hasher: объект хеш-функции.
+        stream: файловый объект с ``read``.
+        chunk_size: размер блока чтения.
+
+    Returns:
+        str: хеш в HEX.
+    """
     while True:
         chunk = stream.read(chunk_size)
 

@@ -1,3 +1,9 @@
+"""Подкоманда ``cryptocore dgst``: хеширование файлов, HMAC и AES-CMAC.
+
+Файлы обрабатываются потоково блоками, поэтому размер файла не ограничен
+объёмом памяти. Формат вывода совместим с ``sha256sum``: ``HEX  ФАЙЛ``.
+"""
+
 import argparse
 import os
 import sys
@@ -7,6 +13,11 @@ from .mac import CMAC, HMAC, constant_time_equal
 
 
 def build_dgst_parser() -> argparse.ArgumentParser:
+    """Строит парсер подкоманды ``dgst``.
+
+    Returns:
+        argparse.ArgumentParser.
+    """
     parser = argparse.ArgumentParser(
         prog="cryptocore dgst",
         description=(
@@ -75,6 +86,12 @@ def build_dgst_parser() -> argparse.ArgumentParser:
 
 
 def validate_args(parser: argparse.ArgumentParser, args) -> None:
+    """Проверяет согласованность параметров (--hmac/--cmac/--key/--verify/--output).
+
+    Args:
+        parser: парсер (для вывода ошибки).
+        args: разобранные аргументы.
+    """
     mac_mode = args.hmac or args.cmac
 
     if args.hmac and args.key is None:
@@ -97,6 +114,18 @@ def validate_args(parser: argparse.ArgumentParser, args) -> None:
 
 
 def parse_mac_key(key_text: str, exact_length: int = None) -> bytes:
+    """Разбирает ключ MAC из HEX-строки.
+
+    Args:
+        key_text: HEX чётной длины.
+        exact_length: требуемая длина в байтах или None.
+
+    Returns:
+        bytes: ключ.
+
+    Raises:
+        ValueError: пустой, нечётный, не HEX или неверная длина.
+    """
     key_text = key_text.strip()
 
     if not key_text:
@@ -120,6 +149,7 @@ def parse_mac_key(key_text: str, exact_length: int = None) -> bytes:
 
 
 def _open_input(input_path: str):
+    """Открывает входной файл (None означает stdin)."""
     if input_path == "-":
         return None
 
@@ -137,6 +167,7 @@ def _open_input(input_path: str):
 
 
 def _feed_stream(update, input_path: str) -> None:
+    """Читает вход блоками и передаёт их функции ``update``."""
     file = _open_input(input_path)
 
     try:
@@ -157,28 +188,62 @@ def _feed_stream(update, input_path: str) -> None:
 
 
 def compute_digest(algorithm: str, input_path: str) -> str:
+    """Вычисляет хеш файла потоково.
+
+    Args:
+        algorithm: ``sha256`` или ``sha3-256``.
+        input_path: путь к файлу или ``-`` для stdin.
+
+    Returns:
+        str: хеш в HEX.
+
+    Raises:
+        OSError: файл недоступен.
+        ValueError: неизвестный алгоритм.
+    """
     hasher = new_hasher(algorithm)
     _feed_stream(hasher.update, input_path)
     return hasher.hexdigest()
 
 
 def compute_hmac(algorithm: str, key: bytes, input_path: str) -> str:
+    """Вычисляет HMAC файла потоково.
+
+    Args:
+        algorithm: ``sha256`` или ``sha3-256``.
+        key: ключ HMAC.
+        input_path: путь к файлу или ``-``.
+
+    Returns:
+        str: тег в HEX.
+    """
     mac = HMAC(key, algorithm)
     _feed_stream(mac.update, input_path)
     return mac.hexdigest()
 
 
 def compute_cmac(key: bytes, input_path: str) -> str:
+    """Вычисляет AES-128-CMAC файла потоково.
+
+    Args:
+        key: ключ, 16 байт.
+        input_path: путь к файлу или ``-``.
+
+    Returns:
+        str: тег в HEX.
+    """
     mac = CMAC(key)
     _feed_stream(mac.update, input_path)
     return mac.hexdigest()
 
 
 def format_line(digest: str, input_path: str) -> str:
+    """Форматирует строку результата в стиле ``sha256sum``: ``HEX  ФАЙЛ``."""
     return f"{digest}  {input_path}"
 
 
 def _decode_text(raw: bytes) -> str:
+    """Декодирует текст файла с ожидаемым значением (UTF-8/UTF-16, с BOM или без)."""
     if raw.startswith((b"\xff\xfe", b"\xfe\xff")):
         return raw.decode("utf-16")
 
@@ -186,6 +251,20 @@ def _decode_text(raw: bytes) -> str:
 
 
 def read_expected_mac(path: str, digest_size: int, label: str) -> str:
+    """Читает эталонное значение MAC/хеша из файла (первое слово первой строки).
+
+    Args:
+        path: файл с эталоном.
+        digest_size: ожидаемая длина в байтах.
+        label: название для сообщений об ошибках.
+
+    Returns:
+        str: эталон в нижнем регистре.
+
+    Raises:
+        OSError: файл недоступен.
+        ValueError: файл пуст или значение некорректно.
+    """
     try:
         with open(path, "rb") as file:
             raw = file.read(1 << 20)
@@ -226,6 +305,14 @@ def read_expected_mac(path: str, digest_size: int, label: str) -> str:
 
 
 def run_dgst(argv) -> int:
+    """Выполняет подкоманду ``dgst``.
+
+    Args:
+        argv: аргументы после слова ``dgst``.
+
+    Returns:
+        int: 0 при успехе, 1 при ошибке.
+    """
     parser = build_dgst_parser()
     args = parser.parse_args(argv)
     validate_args(parser, args)
@@ -246,6 +333,7 @@ def run_dgst(argv) -> int:
 
 
 def write_result(line: str, output_file) -> None:
+    """Печатает результат или записывает его в файл."""
     if output_file:
         try:
             with open(output_file, "w", encoding="utf-8", newline="\n") as file:
@@ -257,6 +345,14 @@ def write_result(line: str, output_file) -> None:
 
 
 def run_mac(args) -> int:
+    """Вычисляет или проверяет HMAC/CMAC.
+
+    Returns:
+        int: 0 — успех или проверка пройдена, 1 — проверка не пройдена.
+
+    Security:
+        Сравнение выполняется за постоянное время.
+    """
     if args.cmac:
         label = "CMAC"
         key = parse_mac_key(args.key, exact_length=16)

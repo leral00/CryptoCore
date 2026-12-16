@@ -1,3 +1,5 @@
+"""Вспомогательные функции для потоковой обработки данных (AAD и т. п.)."""
+
 from __future__ import annotations
 
 from typing import Iterable, Iterator
@@ -6,6 +8,16 @@ DEFAULT_CHUNK_SIZE = 64 * 1024
 
 
 def iter_chunks(data, chunk_size: int = DEFAULT_CHUNK_SIZE) -> Iterator[bytes]:
+    """Итерирует данные кусками фиксированного размера.
+
+    Args:
+        data: bytes-подобный объект, файловый объект с ``read`` или итерируемое
+            из bytes; None даёт пустую последовательность.
+        chunk_size: максимальный размер куска в байтах.
+
+    Yields:
+        bytes: очередной непустой кусок.
+    """
     if data is None:
         return
 

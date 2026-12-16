@@ -1,3 +1,9 @@
+"""Подкоманда ``cryptocore derive``: PBKDF2-HMAC-SHA256 из пароля.
+
+Пароль можно передать строкой, из файла/stdin или из переменной окружения.
+Буфер пароля после использования затирается (best effort).
+"""
+
 from __future__ import annotations
 
 import argparse
@@ -19,6 +25,11 @@ ALGORITHMS = ("pbkdf2",)
 
 
 def build_derive_parser() -> argparse.ArgumentParser:
+    """Строит парсер подкоманды ``derive``.
+
+    Returns:
+        argparse.ArgumentParser.
+    """
     parser = argparse.ArgumentParser(
         prog="cryptocore derive",
         description=(
@@ -95,10 +106,26 @@ def build_derive_parser() -> argparse.ArgumentParser:
 
 
 def generate_salt() -> bytes:
+    """Генерирует случайную соль.
+
+    Returns:
+        bytes: 16 байт.
+    """
     return generate_random_bytes(SALT_SIZE)
 
 
 def parse_salt_argument(text: str):
+    """Разбирает значение --salt.
+
+    Args:
+        text: HEX чётной длины либо произвольный текст.
+
+    Returns:
+        tuple[bytes, bool]: соль и признак того, что она взята как текст UTF-8.
+
+    Raises:
+        ValueError: пустая соль.
+    """
     if text == "":
         raise ValueError(
             "Соль не может быть пустой. Чтобы получить случайную соль, "
@@ -112,6 +139,18 @@ def parse_salt_argument(text: str):
 
 
 def read_password(args) -> bytearray:
+    """Читает пароль из аргумента, переменной окружения, файла или stdin.
+
+    Args:
+        args: разобранные аргументы.
+
+    Returns:
+        bytearray: пароль (изменяемый буфер, чтобы его можно было затереть).
+
+    Raises:
+        ValueError: переменная не задана или пароль не кодируется в UTF-8.
+        OSError: файл с паролем недоступен.
+    """
     if args.password is not None:
         try:
             return bytearray(args.password.encode("utf-8"))
@@ -153,11 +192,17 @@ def read_password(args) -> bytearray:
 
 
 def _wipe(buffer: bytearray) -> None:
+    """Затирает буфер нулями (best effort: копии в памяти интерпретатора не контролируются)."""
     for index in range(len(buffer)):
         buffer[index] = 0
 
 
 def validate(args) -> None:
+    """Проверяет числовые параметры.
+
+    Raises:
+        ValueError: итераций или длины меньше 1.
+    """
     if args.iterations < 1:
         raise ValueError("Число итераций должно быть не меньше 1.")
 
@@ -166,6 +211,14 @@ def validate(args) -> None:
 
 
 def run_derive(argv) -> int:
+    """Выполняет подкоманду ``derive``.
+
+    Args:
+        argv: список аргументов после слова ``derive``.
+
+    Returns:
+        int: 0 при успехе, 1 при ошибке.
+    """
     parser = build_derive_parser()
     args = parser.parse_args(argv)
 

@@ -1,7 +1,24 @@
+"""Чтение и запись двоичных файлов с понятными сообщениями об ошибках.
+
+Все функции переводят системные ошибки в ``OSError`` с сообщением на
+русском языке.
+"""
+
 from pathlib import Path
 
 
 def read_binary_file(path: str) -> bytes:
+    """Читает файл целиком.
+
+    Args:
+        path: путь к файлу.
+
+    Returns:
+        bytes: содержимое.
+
+    Raises:
+        OSError: файла нет, нет прав или ошибка чтения.
+    """
     file_path = Path(path)
 
     try:
@@ -16,6 +33,15 @@ def read_binary_file(path: str) -> bytes:
 
 
 def write_binary_file(path: str, data: bytes) -> None:
+    """Записывает данные в файл (перезаписывая его).
+
+    Args:
+        path: путь.
+        data: данные.
+
+    Raises:
+        OSError: нет прав или ошибка записи.
+    """
     file_path = Path(path)
 
     try:
@@ -28,7 +54,17 @@ def write_binary_file(path: str, data: bytes) -> None:
 
 
 def write_binary_file_atomic(path: str, data: bytes) -> None:
+    """Записывает файл атомарно (временный файл + ``os.replace``).
 
+    При ошибке целевой файл остаётся прежним, временный файл удаляется.
+
+    Args:
+        path: путь.
+        data: данные.
+
+    Raises:
+        OSError: нет прав или ошибка записи.
+    """
     import os
     import tempfile
 

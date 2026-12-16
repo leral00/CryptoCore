@@ -1,3 +1,5 @@
+"""SHA-256 по стандарту FIPS 180-4 (константы вычисляются из простых чисел)."""
+
 from math import isqrt
 from struct import pack, unpack
 
@@ -7,6 +9,7 @@ _MASK = 0xFFFFFFFF
 
 
 def _first_primes(count: int) -> list:
+    """Возвращает первые ``count`` простых чисел."""
     primes = []
     candidate = 2
 
@@ -19,6 +22,7 @@ def _first_primes(count: int) -> list:
 
 
 def _icbrt(n: int) -> int:
+    """Целочисленный кубический корень (метод Ньютона)."""
     if n == 0:
         return 0
 
@@ -32,10 +36,12 @@ def _icbrt(n: int) -> int:
 
 
 def _sqrt_fraction_bits(prime: int) -> int:
+    """Первые 32 бита дробной части квадратного корня из простого числа."""
     return isqrt(prime << 64) & _MASK
 
 
 def _cbrt_fraction_bits(prime: int) -> int:
+    """Первые 32 бита дробной части кубического корня из простого числа."""
     return _icbrt(prime << 96) & _MASK
 
 
@@ -44,6 +50,13 @@ _K = tuple(_cbrt_fraction_bits(p) for p in _first_primes(64))
 
 
 class SHA256(BlockHash):
+    """SHA-256 (FIPS 180-4): блок 64 байта, дайджест 32 байта.
+
+    Example:
+        >>> SHA256(b"abc").hexdigest()[:8]
+        'ba7816bf'
+    """
+
     block_size = 64
     digest_size = 32
     name = "sha256"
@@ -51,14 +64,17 @@ class SHA256(BlockHash):
     _STATE_ATTRS = ("h",)
 
     def _init_state(self) -> None:
+        """Загружает начальные значения H0 и константы раундов."""
         self.h = list(_H0)
         self.k = _K
 
     def _padding(self, length: int) -> bytes:
+        """Дополнение: бит 1, нули и 64-битная длина в битах."""
         zeros = (55 - length) % 64
         return b"\x80" + b"\x00" * zeros + pack(">Q", (length * 8) & 0xFFFFFFFFFFFFFFFF)
 
     def process_block(self, block) -> None:
+        """Обрабатывает один 64-байтовый блок (64 раунда сжатия)."""
         k = self.k
 
         w = list(unpack(">16I", block))
@@ -105,4 +121,5 @@ class SHA256(BlockHash):
         state[7] = (state[7] + h) & _MASK
 
     def _output(self) -> bytes:
+        """Возвращает 32 байта дайджеста."""
         return pack(">8I", *self.h)

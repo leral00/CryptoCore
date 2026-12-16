@@ -1,10 +1,15 @@
 # Тестирование CryptoCore
 
+> Тесты перенесены в `tests/unit`, `tests/integration`, `tests/vectors`, `tests/performance`.
+> Весь набор запускается одной командой `python tests/run_tests.py`; структура и правила — в
+> [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md). Пути в командах ниже уже
+> обновлены под новую раскладку (`tests/unit/…`, `tests/integration/…`).
+
 ## 1. Автоматические тесты
 
 ```bash
-pytest -q tests/test_csprng.py   # уникальность 1000 ключей, доля единичных битов, ошибки
-pytest -q tests/test_cli.py      # генерация ключа, шифрование -> расшифрование
+pytest -q tests/unit/test_csprng.py   # уникальность 1000 ключей, доля единичных битов, ошибки
+pytest -q tests/integration/test_cli.py      # генерация ключа, шифрование -> расшифрование
 pytest -q                        # все тесты, включая совместимость с OpenSSL (Sprint 2)
 ```
 
@@ -282,7 +287,7 @@ cryptocore --algorithm aes --mode cbc --encrypt --key $k --input plaintext.txt -
 Тесты хеш-функций:
 
 ```powershell
-pytest -q tests/test_sha256.py tests/test_sha3_256.py tests/test_hash_avalanche.py tests/test_dgst_cli.py
+pytest -q tests/unit/test_sha256.py tests/unit/test_sha3_256.py tests/unit/test_hash_avalanche.py tests/integration/test_dgst_cli.py
 ```
 
 Все тесты проекта:
@@ -314,8 +319,8 @@ pytest -q
 
 Три теста пропущены (символы `s` в выводе):
 
-- `test_interoperability_with_sha256sum` и `test_interoperability_with_sha3sum` в `tests/test_dgst_cli.py`: в Windows нет утилит `sha256sum` и `sha3sum`. Эта сверка выполнена отдельно в WSL (раздел 4.2);
-- `test_hash_stream_processes_file_larger_than_1gb` в `tests/test_sha256.py`: большой тест запускается только при `CRYPTOCORE_RUN_LARGE_HASH_TEST=1` и занимает около 79 минут. Файл больше 1 ГБ проверяется скриптом `scripts/large_file_test.py` (раздел 4.3).
+- `test_interoperability_with_sha256sum` и `test_interoperability_with_sha3sum` в `tests/integration/test_dgst_cli.py`: в Windows нет утилит `sha256sum` и `sha3sum`. Эта сверка выполнена отдельно в WSL (раздел 4.2);
+- `test_hash_stream_processes_file_larger_than_1gb` в `tests/unit/test_sha256.py`: большой тест запускается только при `CRYPTOCORE_RUN_LARGE_HASH_TEST=1` и занимает около 79 минут. Файл больше 1 ГБ проверяется скриптом `scripts/large_file_test.py` (раздел 4.3).
 
 ### 4.2. Сверка результатов хеширования (TEST-3)
 
@@ -463,7 +468,7 @@ python scripts/benchmark_hash.py --sizes 1 5 10
 ### 5.1. Автоматические тесты
 
 ```powershell
-pytest -q tests/test_hmac_vectors.py tests/test_hmac_cli.py tests/test_cmac.py
+pytest -q tests/unit/test_hmac_vectors.py tests/integration/test_hmac_cli.py tests/unit/test_cmac.py
 ```
 
 | Требование | Что проверяется | Где |
@@ -528,7 +533,7 @@ python scripts/large_file_hmac_test.py --size-mb 1100 --no-memory-trace     # ф
 ### 6.1. Автоматические тесты
 
 ```powershell
-pytest -q tests/test_gcm.py tests/test_gcm_security.py tests/test_gcm_cli.py
+pytest -q tests/unit/test_gcm.py tests/unit/test_gcm_security.py tests/integration/test_gcm_cli.py
 ```
 
 | Требование | Что проверяется | Где |
@@ -598,7 +603,7 @@ xxd -p zero16.gcm | tr -d '\n'; echo
 ### 7.1. Автоматические тесты
 
 ```powershell
-pytest -q tests/test_pbkdf2.py tests/test_hkdf.py tests/test_derive_cli.py
+pytest -q tests/unit/test_pbkdf2.py tests/unit/test_hkdf.py tests/integration/test_derive_cli.py
 ```
 
 | Требование | Что проверяется | Где |
@@ -640,7 +645,7 @@ pytest -q tests/test_pbkdf2.py tests/test_hkdf.py tests/test_derive_cli.py
 
 ```powershell
 $env:CRYPTOCORE_RUN_SLOW_KDF_TESTS="1"
-pytest -q tests/test_pbkdf2.py
+pytest -q tests/unit/test_pbkdf2.py
 ```
 
 ### 7.3. Ручная проверка (Linux / macOS / WSL)

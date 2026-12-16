@@ -1,3 +1,9 @@
+"""Иерархия ключей: вывод независимых ключей из мастер-ключа и контекста.
+
+Конструкция — HMAC-SHA256 в режиме счётчика (в духе NIST SP 800-108);
+разные контексты дают независимые ключи.
+"""
+
 from __future__ import annotations
 
 from ..mac import HMAC
@@ -7,6 +13,27 @@ MAX_BLOCKS = 2 ** 32 - 1
 
 
 def derive_key(master_key: bytes, context, length: int = 32) -> bytes:
+    """Выводит ключ из мастер-ключа и контекста (иерархия ключей).
+
+    HMAC-SHA256 в режиме счётчика: ``HMAC(master, context || INT32(i))``.
+    Разные контексты дают независимые ключи.
+
+    Args:
+        master_key: мастер-ключ, непустой.
+        context: назначение ключа (str или bytes), непустое.
+        length: длина результата в байтах (по умолчанию 32).
+
+    Returns:
+        bytes: производный ключ.
+
+    Raises:
+        TypeError: неверный тип ключа или контекста.
+        ValueError: пустой ключ/контекст или недопустимая длина.
+
+    Example:
+        >>> len(derive_key(b"master", "encryption", 16))
+        16
+    """
     if not isinstance(master_key, (bytes, bytearray, memoryview)):
         raise TypeError("Мастер-ключ должен быть bytes.")
 

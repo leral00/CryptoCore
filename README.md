@@ -2,6 +2,12 @@
 
 Консольный инструмент для шифрования и расшифрования файлов с использованием AES-128 (режимы ECB, CBC, CFB, OFB и CTR), для вычисления хешей файлов (SHA-256 и SHA3-256, реализованы с нуля), для проверки аутентичности и целостности данных с помощью HMAC (RFC 2104) и AES-CMAC (NIST SP 800-38B), для аутентифицированного шифрования (AEAD): AES-GCM (NIST SP 800-38D, реализован с нуля) и Encrypt-then-MAC (AES-CTR + HMAC-SHA256), а также для вывода ключей: PBKDF2-HMAC-SHA256 из пароля (RFC 8018, реализован с нуля) и иерархия ключей из мастер-ключа.
 
+## Документация
+
+- [docs/USERGUIDE.md](docs/USERGUIDE.md) — руководство пользователя CLI (установка, примеры, troubleshooting, безопасность, шпаргалка);
+- [docs/API.md](docs/API.md) — справочник по библиотеке (`cryptocore.aes`, `modes`, `hash`, `mac`, `kdf`, `csprng`, `aead`);
+- [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md) — разработка и тестирование; [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), [CHANGELOG.md](CHANGELOG.md).
+
 ## Возможности
 
 - AES-128, режимы ECB, CBC, CFB, OFB и CTR;
@@ -15,7 +21,7 @@
 - HMAC (RFC 2104), реализованный с нуля поверх собственных SHA-256 / SHA3-256: `dgst --hmac --key KEY`;
 - ключи HMAC произвольной длины, потоковая обработка файла (постоянная память), проверка `--verify` с кодом возврата 0 / 1;
 - бонус: AES-128-CMAC (NIST SP 800-38B): `dgst --cmac --key KEY`;
-- аутентифицированное шифрование (Sprint 6): `--mode gcm` (AES-GCM, GHASH и GF(2^128) написаны с нуля) и `--mode etm` (Encrypt-then-MAC);
+- аутентифицированное шифрование: `--mode gcm` (AES-GCM, GHASH и GF(2^128) написаны с нуля) и `--mode etm` (Encrypt-then-MAC);
 - ассоциированные данные `--aad`, проверка тега до расшифрования, при подмене — код возврата 1 и ни байта открытого текста;
 - вывод ключей: `cryptocore derive` (PBKDF2-HMAC-SHA256 с нуля поверх собственного HMAC), соль генерируется через CSPRNG, пароль можно передать аргументом, файлом или переменной окружения;
 - иерархия ключей `derive_key(master_key, context, length)` для получения независимых ключей из одного мастер-ключа;
@@ -545,7 +551,7 @@ HMAC(K, m) = H( (K' ⊕ opad) ‖ H( (K' ⊕ ipad) ‖ m ) )
 - HMAC **не шифрует** данные и **не защищает от повторной отправки** старого сообщения с верным MAC: для этого нужны счётчики или метки времени внутри сообщения.
 - Ключ в командной строке виден в списке процессов и истории оболочки; для реальных задач используйте файл ключа или менеджер секретов.
 
-### AES-CMAC (бонус)
+### AES-CMAC
 
 ```text
 cryptocore dgst --cmac --key 2b7e151628aed2a6abf7158809cf4f3c --input message.bin
@@ -621,12 +627,12 @@ python scripts/generate_nist_data.py 10 nist_test_data.bin
 
 ## Проверка совместимости с OpenSSL
 
-> GCM: утилита `openssl enc` не поддерживает AEAD-режимы (`enc: AEAD ciphers not supported`), поэтому совместимость GCM проверяется в `tests/test_gcm.py` тремя способами: векторами NIST, сверкой с `AES.MODE_GCM` из PyCryptodome и сверкой с OpenSSL через библиотеку `cryptography` (она вызывает реализацию GCM из самого OpenSSL; тест `test_matches_openssl_via_cryptography` пропускается, если библиотеки нет).
+> GCM: утилита `openssl enc` не поддерживает AEAD-режимы (`enc: AEAD ciphers not supported`), поэтому совместимость GCM проверяется в `tests/unit/test_gcm.py` тремя способами: векторами NIST, сверкой с `AES.MODE_GCM` из PyCryptodome и сверкой с OpenSSL через библиотеку `cryptography` (она вызывает реализацию GCM из самого OpenSSL; тест `test_matches_openssl_via_cryptography` пропускается, если библиотеки нет).
 
 Автоматически:
 
 ```bash
-pytest -q tests/test_openssl.py tests/test_openssl_modes.py
+pytest -q tests/integration/test_openssl.py tests/integration/test_openssl_modes.py
 ```
 
 Тесты проверяют оба направления: CryptoCore → OpenSSL и OpenSSL → CryptoCore, для ECB, CBC, CFB, OFB и CTR. Успех — совпадение расшифрованного файла с исходным.
@@ -709,29 +715,36 @@ fc.exe /b plaintext.txt decrypted.txt
 
 ## Запуск тестов
 
-Перед запуском выполните `pip install -e .`.
+Установите зависимости: `pip install -r requirements-dev.txt` (команда `pip install -e .` не обязательна: `tests/conftest.py` сам добавляет `src` в путь поиска).
+
+Весь набор одной командой: `python tests/run_tests.py` (или `make test`). Отдельные наборы: `python tests/run_tests.py unit|integration|vectors|performance`.
 
 | Что проверяем | Команда |
 |---|---|
-| все тесты | `pytest -q` |
-| ECB | `pytest -q tests/test_ecb.py` |
-| CBC, CFB, OFB, CTR | `pytest -q tests/test_modes.py` |
-| CLI шифрования | `pytest -q tests/test_cli.py` |
-| CSPRNG | `pytest -q tests/test_csprng.py` |
-| совместимость с OpenSSL | `pytest -q tests/test_openssl.py tests/test_openssl_modes.py` |
-| SHA-256 (векторы NIST, границы паддинга, чанки; тест на 1 ГБ по запросу) | `pytest -q tests/test_sha256.py` |
-| SHA3-256 | `pytest -q tests/test_sha3_256.py` |
-| команда `dgst` (формат, stdin, ошибки, `sha256sum`/`sha3sum`) | `pytest -q tests/test_dgst_cli.py` |
-| лавинный эффект | `pytest -q tests/test_hash_avalanche.py` |
-| HMAC: векторы RFC 4231, размеры ключей, потоковость, память | `pytest -q tests/test_hmac_vectors.py` |
-| `dgst --hmac` / `--cmac` / `--verify` (подмена файла и ключа, пустой файл, формат файла MAC) | `pytest -q tests/test_hmac_cli.py` |
-| AES-CMAC (векторы NIST SP 800-38B) | `pytest -q tests/test_cmac.py` |
-| GCM: векторы NIST, GF(2^128), длины AAD/сообщения, nonce, AAD порциями, сверка с PyCryptodome и OpenSSL | `pytest -q tests/test_gcm.py` |
-| подмена AAD / шифртекста / тега, Encrypt-then-MAC | `pytest -q tests/test_gcm_security.py` |
-| CLI `--mode gcm` / `etm`, `--aad`, отсутствие выходного файла при ошибке | `pytest -q tests/test_gcm_cli.py` |
-| PBKDF2: входы RFC 6070 для SHA-256, RFC 7914, длины 1–100, любые длины пароля/соли, сверка с `hashlib` и OpenSSL | `pytest -q tests/test_pbkdf2.py` |
-| иерархия ключей `derive_key`: детерминированность, разделение контекстов, длины | `pytest -q tests/test_hkdf.py` |
-| CLI `derive`: формат `KEY SALT`, соль, `--output`, пароль из файла/окружения, ошибки, очистка пароля | `pytest -q tests/test_derive_cli.py` |
+| все тесты | `python tests/run_tests.py` или `pytest -q` |
+| известные ответы NIST/RFC | `pytest -q tests/vectors` |
+| негативные тесты CLI | `pytest -q tests/integration/test_cli_negative.py` |
+| совместимость с системными утилитами | `pytest -q tests/integration/test_interop_system_tools.py` |
+| бенчмарки | `pytest -q -s tests/performance` |
+| файл больше 1 ГБ | `CRYPTOCORE_LARGE_TESTS=1 pytest -q tests/integration/test_large_files.py` |
+| ECB | `pytest -q tests/unit/test_ecb.py` |
+| CBC, CFB, OFB, CTR | `pytest -q tests/unit/test_modes.py` |
+| CLI шифрования | `pytest -q tests/integration/test_cli.py` |
+| CSPRNG | `pytest -q tests/unit/test_csprng.py` |
+| совместимость с OpenSSL | `pytest -q tests/integration/test_openssl.py tests/integration/test_openssl_modes.py` |
+| SHA-256 (векторы NIST, границы паддинга, чанки; тест на 1 ГБ по запросу) | `pytest -q tests/unit/test_sha256.py` |
+| SHA3-256 | `pytest -q tests/unit/test_sha3_256.py` |
+| команда `dgst` (формат, stdin, ошибки, `sha256sum`/`sha3sum`) | `pytest -q tests/integration/test_dgst_cli.py` |
+| лавинный эффект | `pytest -q tests/unit/test_hash_avalanche.py` |
+| HMAC: векторы RFC 4231, размеры ключей, потоковость, память | `pytest -q tests/unit/test_hmac_vectors.py` |
+| `dgst --hmac` / `--cmac` / `--verify` (подмена файла и ключа, пустой файл, формат файла MAC) | `pytest -q tests/integration/test_hmac_cli.py` |
+| AES-CMAC (векторы NIST SP 800-38B) | `pytest -q tests/unit/test_cmac.py` |
+| GCM: векторы NIST, GF(2^128), длины AAD/сообщения, nonce, AAD порциями, сверка с PyCryptodome и OpenSSL | `pytest -q tests/unit/test_gcm.py` |
+| подмена AAD / шифртекста / тега, Encrypt-then-MAC | `pytest -q tests/unit/test_gcm_security.py` |
+| CLI `--mode gcm` / `etm`, `--aad`, отсутствие выходного файла при ошибке | `pytest -q tests/integration/test_gcm_cli.py` |
+| PBKDF2: входы RFC 6070 для SHA-256, RFC 7914, длины 1–100, любые длины пароля/соли, сверка с `hashlib` и OpenSSL | `pytest -q tests/unit/test_pbkdf2.py` |
+| иерархия ключей `derive_key`: детерминированность, разделение контекстов, длины | `pytest -q tests/unit/test_hkdf.py` |
+| CLI `derive`: формат `KEY SALT`, соль, `--output`, пароль из файла/окружения, ошибки, очистка пароля | `pytest -q tests/integration/test_derive_cli.py` |
 
 Тесты совместимости с `sha256sum` и `sha3sum` пропускаются, если утилиты не установлены (например, в Windows). Для полной проверки TEST-3 запустите их в Linux, macOS или WSL.
 
@@ -766,17 +779,17 @@ python scripts/large_file_test.py --algorithm sha3-256 --size-mb 1100
 
 ```powershell
 $env:CRYPTOCORE_RUN_LARGE_HASH_TEST="1"
-pytest -q tests/test_sha256.py
+pytest -q tests/unit/test_sha256.py
 ```
 
-### Время PBKDF2 (Sprint 7, TEST-8)
+### Время PBKDF2 (TEST-8)
 
 ```bash
 python scripts/benchmark_pbkdf2.py                         # 10 000, 100 000, 1 000 000 итераций
 python scripts/benchmark_pbkdf2.py --iterations 10000 100000
 ```
 
-Скрипт сверяет результат с `hashlib.pbkdf2_hmac` и печатает таблицу; полученные значения и условия замера — в [TESTING.md](TESTING.md), раздел 7.4. Для проверки по RFC 7914 с 80 000 итераций (около 17 с): `CRYPTOCORE_RUN_SLOW_KDF_TESTS=1 pytest -q tests/test_pbkdf2.py`.
+Скрипт сверяет результат с `hashlib.pbkdf2_hmac` и печатает таблицу; полученные значения и условия замера — в [TESTING.md](TESTING.md), раздел 7.4. Для проверки по RFC 7914 с 80 000 итераций (около 17 с): `CRYPTOCORE_RUN_SLOW_KDF_TESTS=1 pytest -q tests/unit/test_pbkdf2.py`.
 
 ### Производительность (TEST-6)
 
@@ -814,6 +827,7 @@ CryptoCore/
 ├── src/
 │   └── cryptocore/
 │       ├── __init__.py
+│       ├── aes.py
 │       ├── cli_parser.py
 │       ├── dgst_cli.py
 │       ├── derive_cli.py
@@ -846,37 +860,36 @@ CryptoCore/
 │           ├── ofb.py
 │           ├── ctr.py
 │           └── gcm.py
+├── docs/
+│   ├── API.md
+│   ├── USERGUIDE.md
+│   ├── DEVELOPMENT.md
+│   └── examples/
 ├── scripts/
 │   ├── generate_nist_data.py
+│   ├── benchmark_aes.py
 │   ├── benchmark_hash.py
+│   ├── benchmark_pbkdf2.py
 │   ├── large_file_test.py
-│   ├── large_file_hmac_test.py
-│   └── benchmark_pbkdf2.py
+│   └── large_file_hmac_test.py
 ├── tests/
-│   ├── test_ecb.py
-│   ├── test_cli.py
-│   ├── test_csprng.py
-│   ├── test_modes.py
-│   ├── test_openssl.py
-│   ├── test_openssl_modes.py
-│   ├── test_sha256.py
-│   ├── test_sha3_256.py
-│   ├── test_dgst_cli.py
-│   ├── test_hmac_vectors.py
-│   ├── test_hmac_cli.py
-│   ├── test_cmac.py
-│   ├── test_gcm.py
-│   ├── test_gcm_security.py
-│   ├── test_gcm_cli.py
-│   ├── test_pbkdf2.py
-│   ├── test_hkdf.py
-│   ├── test_derive_cli.py
-│   └── test_hash_avalanche.py
+│   ├── run_tests.py          # единый запуск всего набора
+│   ├── conftest.py
+│   ├── cli_helpers.py
+│   ├── unit/                 # модульные тесты по модулям (aes, ecb, modes, gcm, etm, hmac, cmac, sha256, sha3_256, pbkdf2, hkdf, csprng, file_io, …)
+│   ├── integration/          # CLI, сквозные сценарии, OpenSSL и системные утилиты, большие файлы
+│   ├── vectors/              # известные ответы NIST / RFC (kat_vectors.json)
+│   └── performance/          # лёгкие бенчмарки
 ├── .gitignore
+├── CHANGELOG.md
+├── CONTRIBUTING.md
+├── SECURITY.md
 ├── TESTING.md
+├── Makefile
 ├── pyproject.toml
 ├── requirements.txt
 ├── requirements-dev.txt
+├── requirements-lock.txt
 └── README.md
 ```
 
@@ -904,14 +917,17 @@ CryptoCore/
 - `scripts/large_file_test.py` — тест на файле больше 1 ГБ (TEST-4);
 - `scripts/large_file_hmac_test.py` — HMAC на большом файле и пик памяти (TEST-7);
 - `scripts/benchmark_pbkdf2.py` — время PBKDF2 при 10 000 / 100 000 / 1 000 000 итераций (Sprint 7, TEST-8);
-- `tests/test_sha256.py`, `test_sha3_256.py` — тесты векторов NIST и границ паддинга (TEST-1, TEST-2);
-- `tests/test_dgst_cli.py` — тесты CLI и совместимости с системными утилитами (TEST-3);
-- `tests/test_hash_avalanche.py` — тесты лавинного эффекта (TEST-5);
-- `tests/test_hmac_vectors.py`, `test_hmac_cli.py`, `test_cmac.py` — тесты HMAC / CMAC (Sprint 5: TEST-1 … TEST-8);
-- `tests/test_gcm.py`, `test_gcm_security.py`, `test_gcm_cli.py` — тесты AEAD (Sprint 6: TEST-1 … TEST-9);
-- `tests/test_pbkdf2.py`, `test_hkdf.py`, `test_derive_cli.py` — тесты вывода ключей (Sprint 7: TEST-1 … TEST-8);
+- `tests/unit/test_sha256.py`, `test_sha3_256.py` — тесты векторов NIST и границ паддинга (TEST-1, TEST-2);
+- `tests/integration/test_dgst_cli.py` — тесты CLI и совместимости с системными утилитами (TEST-3);
+- `tests/unit/test_hash_avalanche.py` — тесты лавинного эффекта (TEST-5);
+- `tests/unit/test_hmac_vectors.py`, `tests/integration/test_hmac_cli.py`, `tests/unit/test_cmac.py` — тесты HMAC / CMAC (Sprint 5: TEST-1 … TEST-8);
+- `tests/unit/test_gcm.py`, `test_gcm_security.py`, `tests/integration/test_gcm_cli.py` — тесты AEAD (Sprint 6: TEST-1 … TEST-9);
+- `tests/unit/test_pbkdf2.py`, `test_hkdf.py`, `tests/integration/test_derive_cli.py` — тесты вывода ключей (Sprint 7: TEST-1 … TEST-8);
+- `aes.py` — блок AES (единственная точка зависимости от PyCryptodome);
+- Sprint 8: `tests/vectors/` (известные ответы), `tests/unit/test_aes.py`, `test_etm.py`, `test_file_io.py`, `test_negative_inputs.py`, `test_memory_safety.py`, `test_docs_and_metadata.py`, `tests/integration/test_cli_roundtrip_modes.py`, `test_cli_negative.py`, `test_interop_system_tools.py`, `test_large_files.py`, `tests/performance/`; `scripts/benchmark_aes.py`;
 - остальные тесты относятся к шифрованию (ECB, режимы, CLI, CSPRNG, OpenSSL);
 - `TESTING.md` — инструкция и результаты NIST STS;
+- `docs/API.md`, `docs/USERGUIDE.md`, `docs/DEVELOPMENT.md` — документация (Sprint 8); `CHANGELOG.md`, `CONTRIBUTING.md`, `SECURITY.md`;
 - `pyproject.toml` — сборка и установка;
 - `requirements.txt`, `requirements-dev.txt` — зависимости.
 

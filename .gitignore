@@ -12,3 +12,17 @@ decrypted.*
 nist_test_data.bin
 my_*.txt
 system_*.txt
+
+# покрытие
+.coverage
+htmlcov/
+
+# Python
+*.py[cod]
+
+# IDE
+.idea/workspace.xml
+
+# Временные файлы
+*.tmp
+*.log

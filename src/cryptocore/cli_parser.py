@@ -1,3 +1,10 @@
+"""Точка входа командной строки ``cryptocore``.
+
+Подкоманды: шифрование/расшифрование файлов (основной режим), ``dgst``
+(хеши, HMAC, CMAC) и ``derive`` (вывод ключей из пароля).
+Код возврата: 0 — успех, 1 — ошибка (в том числе провал аутентификации).
+"""
+
 from __future__ import annotations
 import argparse
 import sys
@@ -16,6 +23,12 @@ from .modes.ctr import decrypt_ctr, encrypt_ctr
 
 
 def build_parser() -> argparse.ArgumentParser:
+    """Строит парсер аргументов основной команды шифрования.
+
+    Returns:
+        argparse.ArgumentParser: парсер с параметрами --algorithm, --mode,
+        --encrypt/--decrypt, --key, --iv, --aad, --input, --output.
+    """
     parser = argparse.ArgumentParser(
         prog="cryptocore",
         description="AES-128 encryption/decryption tool.",
@@ -103,6 +116,17 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def parse_key(key_text: str) -> bytes:
+    """Разбирает 128-битный ключ из HEX-строки.
+
+    Args:
+        key_text: ровно 32 hex-символа.
+
+    Returns:
+        bytes: ключ, 16 байт.
+
+    Raises:
+        ValueError: неверная длина или не HEX.
+    """
     if len(key_text) != 32:
         raise ValueError(
             "Ключ AES-128 должен содержать ровно 32 шестнадцатеричных символа."
@@ -120,6 +144,14 @@ def parse_key(key_text: str) -> bytes:
 
 
 def is_weak_key(key: bytes) -> bool:
+    """Эвристически определяет слабый ключ (одинаковые или последовательные байты).
+
+    Args:
+        key: ключ.
+
+    Returns:
+        bool: True, если ключ выглядит слабым.
+    """
     if len(set(key)) == 1:
         return True
 
@@ -134,6 +166,17 @@ def is_weak_key(key: bytes) -> bool:
 
 
 def parse_iv(iv_text: str) -> bytes:
+    """Разбирает IV из HEX-строки.
+
+    Args:
+        iv_text: ровно 32 hex-символа.
+
+    Returns:
+        bytes: IV, 16 байт.
+
+    Raises:
+        ValueError: неверная длина или не HEX.
+    """
     if len(iv_text) != 32:
         raise ValueError(
             "IV должен содержать ровно 32 шестнадцатеричных символа."
@@ -151,6 +194,17 @@ def parse_iv(iv_text: str) -> bytes:
 
 
 def parse_aad(aad_text: str | None) -> bytes:
+    """Разбирает AAD из HEX-строки.
+
+    Args:
+        aad_text: HEX чётной длины, пустая строка или None.
+
+    Returns:
+        bytes: AAD (пустой, если не задан).
+
+    Raises:
+        ValueError: не HEX или нечётная длина.
+    """
     if aad_text is None or aad_text == "":
         return b""
 
@@ -165,6 +219,17 @@ def parse_aad(aad_text: str | None) -> bytes:
 
 
 def parse_nonce(nonce_text: str) -> bytes:
+    """Разбирает nonce GCM из HEX-строки.
+
+    Args:
+        nonce_text: ровно 24 hex-символа.
+
+    Returns:
+        bytes: nonce, 12 байт.
+
+    Raises:
+        ValueError: неверная длина или не HEX.
+    """
     if len(nonce_text) != GCM_NONCE_SIZE * 2:
         raise ValueError(
             "Nonce для GCM должен содержать ровно 24 шестнадцатеричных символа (12 байт)."
@@ -177,6 +242,21 @@ def parse_nonce(nonce_text: str) -> bytes:
 
 
 def run_aead(args, input_data: bytes, key: bytes, output_path: str, aad: bytes) -> int:
+    """Выполняет шифрование/расшифрование в режимах gcm и etm и записывает результат атомарно.
+
+    Args:
+        args: разобранные аргументы командной строки.
+        input_data: содержимое входного файла.
+        key: ключ.
+        output_path: путь выходного файла.
+        aad: ассоциированные данные.
+
+    Returns:
+        int: 0 при успехе.
+
+    Raises:
+        AuthenticationError: проверка подлинности не пройдена (выходной файл не создаётся).
+    """
     if args.encrypt:
         if args.mode == "gcm":
             nonce = parse_nonce(args.iv) if args.iv else None
@@ -215,6 +295,16 @@ def get_output_path(
     decrypt: bool,
     output_path: str | None
 ) -> str:
+    """Определяет путь результата.
+
+    Args:
+        input_path: входной файл.
+        decrypt: True для расшифрования.
+        output_path: явный путь или None.
+
+    Returns:
+        str: ``output_path`` либо ``<input>.enc`` / ``<input>.dec``.
+    """
     if output_path:
         return output_path
 
@@ -230,7 +320,20 @@ def encrypt_data(
     mode: str,
     iv: bytes
 ) -> bytes:
+    """Шифрует данные потоковым/блочным режимом (cbc, cfb, ofb, ctr).
 
+    Args:
+        data: открытый текст.
+        key: ключ, 16 байт.
+        mode: имя режима.
+        iv: вектор инициализации, 16 байт.
+
+    Returns:
+        bytes: шифртекст (без IV).
+
+    Raises:
+        ValueError: неизвестный режим.
+    """
     if mode == "cbc":
         return encrypt_cbc(data, key, iv)
 
@@ -252,7 +355,20 @@ def decrypt_data(
     mode: str,
     iv: bytes
 ) -> bytes:
+    """Расшифровывает данные режимами cbc, cfb, ofb, ctr.
 
+    Args:
+        data: шифртекст (без IV).
+        key: ключ, 16 байт.
+        mode: имя режима.
+        iv: вектор инициализации, 16 байт.
+
+    Returns:
+        bytes: открытый текст.
+
+    Raises:
+        ValueError: неизвестный режим или некорректные данные.
+    """
     if mode == "cbc":
         return decrypt_cbc(data, key, iv)
 
@@ -269,6 +385,11 @@ def decrypt_data(
 
 
 def main() -> int:
+    """Точка входа CLI.
+
+    Returns:
+        int: код возврата (0 — успех, 1 — ошибка).
+    """
     if len(sys.argv) > 1 and sys.argv[1] == "dgst":
         return run_dgst(sys.argv[2:])
 

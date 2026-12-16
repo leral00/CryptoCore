@@ -1,3 +1,5 @@
+"""Внутренний ускоренный цикл SHA-256 для итераций PBKDF2 (не публичный API)."""
+
 from __future__ import annotations
 
 from ..hash.sha256 import _K
@@ -10,6 +12,7 @@ _DOUBLE = "0x100000001"
 
 
 def _emit_compression(lines: list, indent: str, init: str, out: str) -> None:
+    """Генерирует развёрнутый код одного сжатия SHA-256 для второго блока HMAC."""
     for index in range(8, 16):
         lines.append(f"{indent}w{index} = {_PAD_WORDS[index - 8]}")
 
@@ -48,6 +51,7 @@ def _emit_compression(lines: list, indent: str, init: str, out: str) -> None:
 
 
 def _build_source() -> str:
+    """Собирает исходный код функции ``iterate`` (развёрнутые итерации PBKDF2)."""
     header = (
         "def iterate(count, "
         + ", ".join(f"i{k}" for k in range(8)) + ", "
@@ -77,6 +81,7 @@ def _build_source() -> str:
 
 
 def _compile():
+    """Компилирует сгенерированный код и возвращает функцию ``iterate``."""
     namespace: dict = {}
     exec(compile(_build_source(), "<cryptocore.kdf._sha256_fast>", "exec"), namespace)
     return namespace["iterate"]

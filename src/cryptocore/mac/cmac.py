@@ -1,3 +1,5 @@
+"""AES-128-CMAC по NIST SP 800-38B / RFC 4493."""
+
 from __future__ import annotations
 
 from .hmac import constant_time_equal
@@ -7,21 +9,25 @@ _RB = 0x87
 
 
 def _aes_block_encryptor(key: bytes):
-    from Crypto.Cipher import AES
+    """Возвращает функцию шифрования одного блока AES."""
+    from ..aes import new_cipher
 
-    return AES.new(key, AES.MODE_ECB).encrypt
+    return new_cipher(key).encrypt
 
 
 def _xor(a: bytes, b: bytes) -> bytes:
+    """Побайтовый XOR двух блоков."""
     return bytes(x ^ y for x, y in zip(a, b))
 
 
 def _shift_left_one(block: bytes) -> bytes:
+    """Сдвиг 128-битного блока влево на 1 бит."""
     value = int.from_bytes(block, "big")
     return ((value << 1) & ((1 << 128) - 1)).to_bytes(BLOCK_SIZE, "big")
 
 
 def _double(block: bytes) -> bytes:
+    """Умножение на x в GF(2^128) (генерация подключей CMAC)."""
     shifted = _shift_left_one(block)
 
     if block[0] & 0x80:
@@ -31,8 +37,22 @@ def _double(block: bytes) -> bytes:
 
 
 class CMAC:
+    """AES-128-CMAC (NIST SP 800-38B). Потоковый интерфейс.
+
+    Example:
+        >>> mac = CMAC(bytes(16)); mac.update(b"msg"); len(mac.digest())
+        16
+    """
 
     def __init__(self, key: bytes):
+        """Создаёт CMAC и подключи K1, K2.
+
+        Args:
+            key: ключ AES-128, 16 байт.
+
+        Raises:
+            ValueError: длина ключа не 16 байт.
+        """
         if len(key) != 16:
             raise ValueError("Для AES-CMAC ключ должен иметь размер 16 байт (AES-128).")
 
@@ -46,6 +66,7 @@ class CMAC:
         self._buffer = b""
 
     def update(self, data: bytes) -> None:
+        """Добавляет данные (можно вызывать многократно)."""
         data = self._buffer + bytes(data)
 
         if len(data) <= BLOCK_SIZE:
@@ -65,6 +86,7 @@ class CMAC:
         self._buffer = data[process_len:]
 
     def digest(self) -> bytes:
+        """Возвращает тег (16 байт); состояние не меняется."""
         last = self._buffer
 
         if len(last) == BLOCK_SIZE:
@@ -76,9 +98,11 @@ class CMAC:
         return self._encrypt(_xor(self._state, last_block))
 
     def hexdigest(self) -> str:
+        """Возвращает тег в HEX."""
         return self.digest().hex()
 
     def compute(self, message: bytes) -> str:
+        """Возвращает HEX-тег для ``данные_до_этого + message``, не меняя состояние."""
         clone = CMAC.__new__(CMAC)
         clone._encrypt = self._encrypt
         clone.k1, clone.k2 = self.k1, self.k2
@@ -88,5 +112,17 @@ class CMAC:
         return clone.hexdigest()
 
     def verify(self, expected_hex: str, message: bytes) -> bool:
+        """Проверяет тег за постоянное время.
+
+        Args:
+            expected_hex: ожидаемый тег (HEX).
+            message: сообщение.
+
+        Returns:
+            bool: True, если тег совпал.
+
+        Raises:
+            ValueError: ``expected_hex`` не HEX.
+        """
         computed = bytes.fromhex(self.compute(message))
         return constant_time_equal(computed, bytes.fromhex(expected_hex))

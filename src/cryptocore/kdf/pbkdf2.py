@@ -1,3 +1,8 @@
+"""PBKDF2-HMAC-SHA256 по RFC 8018 (PKCS #5 v2.1).
+
+Включает быструю реализацию и эталонную (``*_reference``) для сверки.
+"""
+
 from __future__ import annotations
 
 import struct
@@ -12,6 +17,17 @@ _HEX_DIGITS = frozenset("0123456789abcdefABCDEF")
 
 
 def parse_salt(salt) -> bytes:
+    """Приводит соль к bytes.
+
+    Args:
+        salt: bytes, HEX-строка чётной длины или текст (UTF-8).
+
+    Returns:
+        bytes.
+
+    Raises:
+        TypeError: неверный тип.
+    """
     if isinstance(salt, (bytes, bytearray, memoryview)):
         return bytes(salt)
 
@@ -25,6 +41,7 @@ def parse_salt(salt) -> bytes:
 
 
 def _parse_password(password) -> bytes:
+    """Приводит пароль (str/bytes) к bytes."""
     if isinstance(password, str):
         return password.encode("utf-8")
 
@@ -35,6 +52,7 @@ def _parse_password(password) -> bytes:
 
 
 def _validate(iterations, dklen) -> None:
+    """Проверяет число итераций и длину ключа."""
     if isinstance(iterations, bool) or not isinstance(iterations, int):
         raise ValueError("Число итераций должно быть целым числом.")
 
@@ -52,6 +70,25 @@ def _validate(iterations, dklen) -> None:
 
 
 def pbkdf2_hmac_sha256(password, salt, iterations: int, dklen: int) -> bytes:
+    """PBKDF2-HMAC-SHA256 (RFC 8018) — быстрая реализация.
+
+    Args:
+        password: пароль (bytes или str).
+        salt: соль (bytes, HEX или текст).
+        iterations: число итераций, >= 1.
+        dklen: длина ключа в байтах, 1..(2^32-1)*32.
+
+    Returns:
+        bytes: производный ключ.
+
+    Raises:
+        TypeError: неверный тип пароля или соли.
+        ValueError: недопустимые iterations или dklen.
+
+    Security:
+        Для защиты паролей используйте >= 100 000 итераций (OWASP: 600 000)
+        и случайную соль >= 16 байт.
+    """
     password = _parse_password(password)
     salt = parse_salt(salt)
     _validate(iterations, dklen)
@@ -80,6 +117,10 @@ def pbkdf2_hmac_sha256(password, salt, iterations: int, dklen: int) -> bytes:
 
 
 def pbkdf2_hmac_sha256_reference(password, salt, iterations: int, dklen: int) -> bytes:
+    """PBKDF2-HMAC-SHA256 — прямая эталонная реализация (медленная, для сверки).
+
+    Аргументы и исключения те же, что у ``pbkdf2_hmac_sha256``.
+    """
     password = _parse_password(password)
     salt = parse_salt(salt)
     _validate(iterations, dklen)
@@ -87,6 +128,7 @@ def pbkdf2_hmac_sha256_reference(password, salt, iterations: int, dklen: int) ->
     prf = HMAC(password, "sha256")
 
     def hmac_sha256(message: bytes) -> bytes:
+        """HMAC-SHA256 от ``message`` с ключом-паролем."""
         mac = prf.copy()
         mac.update(message)
         return mac.digest()

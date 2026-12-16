@@ -1,9 +1,12 @@
+"""SHA3-256 по стандарту FIPS 202 (Keccak-f[1600], rate = 136 байт)."""
+
 from struct import pack, unpack
 
 from .base import BlockHash
 
 
 def _lfsr_bit(t: int) -> int:
+    """Бит LFSR для вычисления раундовых констант Keccak."""
     t %= 255
 
     if t == 0:
@@ -21,6 +24,7 @@ def _lfsr_bit(t: int) -> int:
 
 
 def _round_constants() -> tuple:
+    """Вычисляет 24 раундовые константы Keccak-f[1600]."""
     constants = []
 
     for round_index in range(24):
@@ -39,6 +43,14 @@ ROUND_CONSTANTS = _round_constants()
 
 
 def keccak_f1600(state):
+    """Перестановка Keccak-f[1600] (24 раунда).
+
+    Args:
+        state: 25 64-битных слов.
+
+    Returns:
+        Новое состояние из 25 слов.
+    """
     M = 0xFFFFFFFFFFFFFFFF
     a00, a10, a20, a30, a40, a01, a11, a21, a31, a41, a02, a12, a22, a32, a42, a03, a13, a23, a33, a43, a04, a14, a24, a34, a44 = state
 
@@ -113,6 +125,13 @@ def keccak_f1600(state):
 
 
 class SHA3_256(BlockHash):
+    """SHA3-256 (FIPS 202): rate 136 байт, дайджест 32 байта.
+
+    Example:
+        >>> SHA3_256(b"").hexdigest()[:8]
+        'a7ffc6f8'
+    """
+
     block_size = 136
     digest_size = 32
     name = "sha3-256"
@@ -120,9 +139,11 @@ class SHA3_256(BlockHash):
     _STATE_ATTRS = ("lanes",)
 
     def _init_state(self) -> None:
+        """Обнуляет состояние губки."""
         self.lanes = [0] * 25
 
     def _padding(self, length: int) -> bytes:
+        """Дополнение pad10*1 с суффиксом домена SHA-3 (0x06 … 0x80)."""
         pad_length = self.block_size - (length % self.block_size)
 
         if pad_length == 1:
@@ -131,6 +152,7 @@ class SHA3_256(BlockHash):
         return b"\x06" + b"\x00" * (pad_length - 2) + b"\x80"
 
     def process_block(self, block) -> None:
+        """Поглощает один блок rate и применяет Keccak-f[1600]."""
         words = unpack("<17Q", block)
         lanes = self.lanes
 
@@ -140,4 +162,5 @@ class SHA3_256(BlockHash):
         self.lanes = keccak_f1600(lanes)
 
     def _output(self) -> bytes:
+        """Выжимает 32 байта дайджеста."""
         return pack("<4Q", *self.lanes[:4])

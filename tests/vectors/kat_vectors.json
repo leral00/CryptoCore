@@ -1,0 +1,264 @@
+{
+  "_provenance": {
+    "aes_sp800_38a": "эталонные шифртексты вычислены PyCryptodome 3.23.0 на стандартных входах SP 800-38A (F.1.1/F.2.1/F.3.1/F.4.1/F.5.1); первые блоки ECB и CBC сверены с опубликованными векторами NIST",
+    "sha256": "FIPS 180-4, значения из тестов проекта (сверены с hashlib)",
+    "sha3_256": "FIPS 202, значения из тестов проекта (сверены с hashlib)",
+    "hmac": "RFC 4231, Test Cases 1-4, 6, 7 (SHA-256)",
+    "cmac": "NIST SP 800-38B, пример 1: ключ 2b7e...4f3c, сообщение 6bc1...3710",
+    "gcm": "NIST SP 800-38D / McGrew-Viega, Test Cases 1-4",
+    "pbkdf2": "PBKDF2-HMAC-SHA256: первые пять контрольных значений вычислены для входных данных, аналогичных RFC 6070, и сверены с hashlib; шестое — промежуточное значение PBKDF2-HMAC-SHA256 из тестового примера scrypt в RFC 7914, раздел 11"
+  },
+  "aes_sp800_38a": {
+    "key": "2b7e151628aed2a6abf7158809cf4f3c",
+    "iv": "000102030405060708090a0b0c0d0e0f",
+    "counter": "f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff",
+    "plaintext": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710",
+    "ciphertext_blocks": {
+      "ecb": [
+        "3ad77bb40d7a3660a89ecaf32466ef97",
+        "f5d3d58503b9699de785895a96fdbaaf",
+        "43b1cd7f598ece23881b00e3ed030688",
+        "7b0c785e27e8ad3f8223207104725dd4"
+      ],
+      "cbc": [
+        "7649abac8119b246cee98e9b12e9197d",
+        "5086cb9b507219ee95db113a917678b2",
+        "73bed6b8e3c1743b7116e69e22229516",
+        "3ff1caa1681fac09120eca307586e1a7"
+      ],
+      "cfb128": [
+        "3b3fd92eb72dad20333449f8e83cfb4a",
+        "c8a64537a0b3a93fcde3cdad9f1ce58b",
+        "26751f67a3cbb140b1808cf187a4f4df",
+        "c04b05357c5d1c0eeac4c66f9ff7f2e6"
+      ],
+      "ofb": [
+        "3b3fd92eb72dad20333449f8e83cfb4a",
+        "7789508d16918f03f53c52dac54ed825",
+        "9740051e9c5fecf64344f7a82260edcc",
+        "304c6528f659c77866a510d9c1d6ae5e"
+      ],
+      "ctr": [
+        "874d6191b620e3261bef6864990db6ce",
+        "9806f66b7970fdff8617187bb9fffdff",
+        "5ae4df3edbd5d35e5b4f09020db03eab",
+        "1e031dda2fbe03d1792170a0f3009cee"
+      ]
+    }
+  },
+  "gcm_sp800_38d": [
+    {
+      "name": "TC1 (пустые ключ/nonce/сообщение/AAD)",
+      "key": "00000000000000000000000000000000",
+      "nonce": "000000000000000000000000",
+      "plaintext": "",
+      "aad": "",
+      "ciphertext": "",
+      "tag": "58e2fccefa7e3061367f1d57a4e7455a"
+    },
+    {
+      "name": "TC2",
+      "key": "00000000000000000000000000000000",
+      "nonce": "000000000000000000000000",
+      "plaintext": "00000000000000000000000000000000",
+      "aad": "",
+      "ciphertext": "0388dace60b6a392f328c2b971b2fe78",
+      "tag": "ab6e47d42cec13bdf53a67b21257bddf"
+    },
+    {
+      "name": "TC3",
+      "key": "feffe9928665731c6d6a8f9467308308",
+      "nonce": "cafebabefacedbaddecaf888",
+      "plaintext": "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b391aafd255",
+      "aad": "",
+      "ciphertext": "42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e091473f5985",
+      "tag": "4d5c2af327cd64a62cf35abd2ba6fab4"
+    },
+    {
+      "name": "TC4 (с AAD)",
+      "key": "feffe9928665731c6d6a8f9467308308",
+      "nonce": "cafebabefacedbaddecaf888",
+      "plaintext": "d9313225f88406e5a55909c5aff5269a86a7a9531534f7da2e4c303d8a318a721c3c0c95956809532fcf0e2449a6b525b16aedf5aa0de657ba637b39",
+      "aad": "feedfacedeadbeeffeedfacedeadbeefabaddad2",
+      "ciphertext": "42831ec2217774244b7221b784d0d49ce3aa212f2c02a4e035c17e2329aca12e21d514b25466931c7d8f6a5aac84aa051ba30b396a0aac973d58e091",
+      "tag": "5bc94fbc3221a5db94fae95ae7121a47"
+    }
+  ],
+  "sha256_fips180_4": [
+    {
+      "name": "пустая строка",
+      "message_hex": "",
+      "expected": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    },
+    {
+      "name": "abc",
+      "message_hex": "616263",
+      "expected": "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    },
+    {
+      "name": "448 бит",
+      "message_hex": "6162636462636465636465666465666765666768666768696768696a68696a6b696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071",
+      "expected": "248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1"
+    },
+    {
+      "name": "896 бит",
+      "message_hex": "61626364656667686263646566676869636465666768696a6465666768696a6b65666768696a6b6c666768696a6b6c6d6768696a6b6c6d6e68696a6b6c6d6e6f696a6b6c6d6e6f706a6b6c6d6e6f70716b6c6d6e6f7071726c6d6e6f707172736d6e6f70717273746e6f707172737475",
+      "expected": "cf5b16a778af8380036ce59e7b0492370b249b11e8f07a51afac45037afee9d1"
+    },
+    {
+      "name": "миллион 'a'",
+      "repeat": {
+        "hex": "61",
+        "count": 1000000
+      },
+      "expected": "cdc76e5c9914fb9281a1c7e284d73e67f1809a48a497200e046d39ccc7112cd0"
+    }
+  ],
+  "sha3_256_fips202": [
+    {
+      "name": "пустая строка",
+      "message_hex": "",
+      "expected": "a7ffc6f8bf1ed76651c14756a061d662f580ff4de43b49fa82d80a4b80f8434a"
+    },
+    {
+      "name": "abc",
+      "message_hex": "616263",
+      "expected": "3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532"
+    },
+    {
+      "name": "448 бит",
+      "message_hex": "6162636462636465636465666465666765666768666768696768696a68696a6b696a6b6c6a6b6c6d6b6c6d6e6c6d6e6f6d6e6f706e6f7071",
+      "expected": "41c0dba2a9d6240849100376a8235e2c82e1b9998a999e21db32dd97496d3376"
+    },
+    {
+      "name": "896 бит",
+      "message_hex": "61626364656667686263646566676869636465666768696a6465666768696a6b65666768696a6b6c666768696a6b6c6d6768696a6b6c6d6e68696a6b6c6d6e6f696a6b6c6d6e6f706a6b6c6d6e6f70716b6c6d6e6f7071726c6d6e6f707172736d6e6f70717273746e6f707172737475",
+      "expected": "916f6061fe879741ca6469b43971dfdb28b1a32dc36cb3254e812be27aad1d18"
+    },
+    {
+      "name": "миллион 'a'",
+      "repeat": {
+        "hex": "61",
+        "count": 1000000
+      },
+      "expected": "5c8875ae474a3634ba4fd55ec85bffd661f32aca75c6d699d0cdcb6c115891c1"
+    }
+  ],
+  "hmac_rfc4231_sha256": [
+    {
+      "name": "TC1",
+      "key_hex": "0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b",
+      "data_hex": "4869205468657265",
+      "mac_hex": "b0344c61d8db38535ca8afceaf0bf12b881dc200c9833da726e9376c2e32cff7"
+    },
+    {
+      "name": "TC2",
+      "key_hex": "4a656665",
+      "data_hex": "7768617420646f2079612077616e7420666f72206e6f7468696e673f",
+      "mac_hex": "5bdcc146bf60754e6a042426089575c75a003f089d2739839dec58b964ec3843"
+    },
+    {
+      "name": "TC3",
+      "key_hex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "data_hex": "dddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddddd",
+      "mac_hex": "773ea91e36800e46854db8ebd09181a72959098b3ef8c122d9635514ced565fe"
+    },
+    {
+      "name": "TC4",
+      "key_hex": "0102030405060708090a0b0c0d0e0f10111213141516171819",
+      "data_hex": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+      "mac_hex": "82558a389a443c0ea4cc819899f2083a85f0faa3e578f8077a2e3ff46729665b"
+    },
+    {
+      "name": "TC6",
+      "key_hex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "data_hex": "54657374205573696e67204c6172676572205468616e20426c6f636b2d53697a65204b6579202d2048617368204b6579204669727374",
+      "mac_hex": "60e431591ee0b67f0d8a26aacbf5b77f8e0bc6213728c5140546040f0ee37f54"
+    },
+    {
+      "name": "TC7",
+      "key_hex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "data_hex": "5468697320697320612074657374207573696e672061206c6172676572207468616e20626c6f636b2d73697a65206b657920616e642061206c6172676572207468616e20626c6f636b2d73697a6520646174612e20546865206b6579206e6565647320746f20626520686173686564206265666f7265206265696e6720757365642062792074686520484d414320616c676f726974686d2e",
+      "mac_hex": "9b09ffa71b942fcb27635fbcd5b0e944bfdc63644f0713938a7f51535c3a35e2"
+    }
+  ],
+  "cmac_sp800_38b": {
+    "key": "2b7e151628aed2a6abf7158809cf4f3c",
+    "vectors": [
+      {
+        "name": "пустое сообщение",
+        "message_hex": "",
+        "mac_hex": "bb1d6929e95937287fa37d129b756746"
+      },
+      {
+        "name": "16 байт",
+        "message_hex": "6bc1bee22e409f96e93d7e117393172a",
+        "mac_hex": "070a16b46b4d4144f79bdd9dd04a287c"
+      },
+      {
+        "name": "40 байт",
+        "message_hex": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411",
+        "mac_hex": "dfa66747de9ae63030ca32611497c827"
+      },
+      {
+        "name": "64 байта",
+        "message_hex": "6bc1bee22e409f96e93d7e117393172aae2d8a571e03ac9c9eb76fac45af8e5130c81c46a35ce411e5fbc1191a0a52eff69f2445df4f9b17ad2b417be66c3710",
+        "mac_hex": "51f0bebf7e3b9d92fc49741779363cfe"
+      }
+    ],
+    "subkeys": {
+      "k1": "fbeed618357133667c85e08f7236a8de",
+      "k2": "f7ddac306ae266ccf90bc11ee46d513b"
+    }
+  },
+  "pbkdf2_hmac_sha256": [
+    {
+      "name": "Входы RFC 6070, PBKDF2-HMAC-SHA256, 1 итерация",
+      "password_hex": "70617373776f7264",
+      "salt_hex": "73616c74",
+      "iterations": 1,
+      "length": 20,
+      "expected": "120fb6cffcf8b32c43e7225256c4f837a86548c9"
+    },
+    {
+      "name": "Входы RFC 6070, PBKDF2-HMAC-SHA256, 2 итерации",
+      "password_hex": "70617373776f7264",
+      "salt_hex": "73616c74",
+      "iterations": 2,
+      "length": 20,
+      "expected": "ae4d0c95af6b46d32d0adff928f06dd02a303f8e"
+    },
+    {
+      "name": "Входы RFC 6070, PBKDF2-HMAC-SHA256, 4096 итераций",
+      "password_hex": "70617373776f7264",
+      "salt_hex": "73616c74",
+      "iterations": 4096,
+      "length": 20,
+      "expected": "c5e478d59288c841aa530db6845c4c8d962893a0"
+    },
+    {
+      "name": "Входы RFC 6070, PBKDF2-HMAC-SHA256, 25 байт",
+      "password_hex": "70617373776f726450415353574f524470617373776f7264",
+      "salt_hex": "73616c7453414c5473616c7453414c5473616c7453414c5473616c7453414c5473616c74",
+      "iterations": 4096,
+      "length": 25,
+      "expected": "348c89dbcbd32b2f32d814b8116e84cf2b17347ebc1800181c"
+    },
+    {
+      "name": "Входы RFC 6070, PBKDF2-HMAC-SHA256, нулевые байты",
+      "password_hex": "7061737300776f7264",
+      "salt_hex": "7361006c74",
+      "iterations": 4096,
+      "length": 16,
+      "expected": "89b69d0516f829893c696226650a8687"
+    },
+    {
+      "name": "RFC 7914, §11, промежуточный PBKDF2-HMAC-SHA256",
+      "password_hex": "706173737764",
+      "salt_hex": "73616c74",
+      "iterations": 1,
+      "length": 64,
+      "expected": "55ac046e56e3089fec1691c22544b605f94185216dde0465e68b9d57c20dacbc49ca9cccf179b645991664b39d77ef317c71b845b1e30bd509112041d3a19783"
+    }
+  ]
+}
